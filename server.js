@@ -6,31 +6,57 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Conexión a MySQL (en local)
-const db = mysql.createConnection({
-    host: 'localhost',
-    user: 'root',
-    password: '4123', // Tu contraseña
-    database: 'premium_homes'
-});
+let db; // Variable para la conexión
 
-db.connect((err) => {
-    if (err) {
-        console.error('❌ Error conectando a MySQL:', err);
-        return;
-    }
-    console.log('✅ Conectado a la base de datos MySQL');
-});
+// 🛡️ LÓGICA DE ENTORNO: Solo conecta a MySQL si estamos en local
+if (!process.env.RENDER) {
+    db = mysql.createConnection({
+        host: 'localhost',
+        user: 'root',
+        password: '4123', // Tu contraseña
+        database: 'premium_homes'
+    });
 
+    db.connect((err) => {
+        if (err) {
+            console.error('❌ Error conectando a MySQL:', err);
+            return;
+        }
+        console.log('✅ Conectado a la base de datos MySQL');
+    });
+} else {
+    console.log('☁️ Corriendo en la nube (Render). Omitiendo conexión a MySQL local.');
+}
+
+// Función de sanitización
 function limpiarTexto(texto) {
     if (typeof texto !== 'string') return texto;
     return texto.replace(/<[^>]*>?/gm, '').trim(); 
 }
 
 // ==========================================
-// RUTAS DE PROPIEDADES
+// 🚀 RUTA DE PRUEBA PARA LA NUBE (RENDER)
+// ==========================================
+app.get('/api/propiedades-nube', (req, res) => {
+    res.json([
+        { 
+            id: 1, 
+            nombre: "Casa publicada en la Nube", 
+            precio: 250000, 
+            ubicacion: "Internet", 
+            tipo: "Villa", 
+            imagen: "images/propiedad1.jpeg", 
+            descripcion: "Esta propiedad viene desde el servidor de Render." 
+        }
+    ]);
+});
+
+// ==========================================
+// RUTAS DE PROPIEDADES (MySQL)
 // ==========================================
 app.get('/api/propiedades', (req, res) => {
+    if (!db) return res.status(500).json({ error: "Base de datos no disponible en la nube" });
+    
     db.query('SELECT * FROM propiedades', (err, results) => {
         if (err) return res.status(500).json({ error: "Error interno" });
         res.json(results);
@@ -38,6 +64,8 @@ app.get('/api/propiedades', (req, res) => {
 });
 
 app.post('/api/propiedades', (req, res) => {
+    if (!db) return res.status(500).json({ error: "Base de datos no disponible en la nube" });
+    
     const { nombre, tipo, precio, ubicacion, habitaciones, banos, metros, estacionamiento, anio, imagen, descripcion, amenidades } = req.body;
     
     const nLimpio = limpiarTexto(nombre);
@@ -65,6 +93,8 @@ app.post('/api/propiedades', (req, res) => {
 });
 
 app.delete('/api/propiedades/:id', (req, res) => {
+    if (!db) return res.status(500).json({ error: "Base de datos no disponible en la nube" });
+    
     db.query('DELETE FROM propiedades WHERE id = ?', [req.params.id], (err, result) => {
         if (err) return res.status(500).json({ error: "Error al eliminar" });
         res.json({ message: 'Propiedad eliminada' });
@@ -75,6 +105,8 @@ app.delete('/api/propiedades/:id', (req, res) => {
 // RUTAS DE VISITAS
 // ==========================================
 app.post('/api/visitas', (req, res) => {
+    if (!db) return res.status(500).json({ error: "Base de datos no disponible en la nube" });
+    
     const { nombre, email, fecha, acompanantes } = req.body;
     
     const nLimpio = limpiarTexto(nombre);
@@ -97,6 +129,8 @@ app.post('/api/visitas', (req, res) => {
 // RUTAS DE CONTACTO
 // ==========================================
 app.post('/api/contacto', (req, res) => {
+    if (!db) return res.status(500).json({ error: "Base de datos no disponible en la nube" });
+    
     const { nombre, email, mensaje } = req.body;
     
     const nLimpio = limpiarTexto(nombre);
@@ -115,14 +149,8 @@ app.post('/api/contacto', (req, res) => {
     });
 });
 
-app.get('/api/propiedades-nube', (req, res) => {
-    res.json([
-        { id: 1, nombre: "Casa en la Nube", precio: 250000, ubicacion: "Render", tipo: "Villa", imagen: "images/propiedad1.jpeg", descripcion: "Propiedad de prueba en internet" }
-    ]);
-});
-
 // ==========================================
-//  CONFIGURACIÓN PARA RENDER / LOCAL
+// CONFIGURACIÓN DEL PUERTO
 // ==========================================
 const PORT = process.env.PORT || 3001; 
 app.listen(PORT, () => {
