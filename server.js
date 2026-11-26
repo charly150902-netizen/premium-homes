@@ -115,8 +115,14 @@ app.post('/api/contacto', (req, res) => {
     });
 });
 
+app.get('/api/propiedades-nube', (req, res) => {
+    res.json([
+        { id: 1, nombre: "Casa en la Nube", precio: 250000, ubicacion: "Render", tipo: "Villa", imagen: "images/propiedad1.jpeg", descripcion: "Propiedad de prueba en internet" }
+    ]);
+});
+
 // ==========================================
-// 🚀 CONFIGURACIÓN PARA RENDER / LOCAL
+//  CONFIGURACIÓN PARA RENDER / LOCAL
 // ==========================================
 const PORT = process.env.PORT || 3001; 
 app.listen(PORT, () => {
